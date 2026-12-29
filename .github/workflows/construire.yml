@@ -1,0 +1,53 @@
+name: Construire l'app iPhone
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tester la logique
+        run: swift test
+      - name: Préparer le projet Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compiler pour iPhone (sans signature, iloader signe)
+        run: |
+          set -o pipefail
+          xcodebuild -project LocaliserLike.xcodeproj -scheme LocaliserLike -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 200
+          mkdir -p Payload
+          cp -R dd/Build/Products/Release-iphoneos/LocaliserLike.app Payload/
+          zip -qry Localiser-like.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Localiser-like
+          path: Localiser-like.ipa
+          if-no-files-found: error
+      - name: Captures d'écran sur simulateur
+        continue-on-error: true
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcodebuild -project LocaliserLike.xcodeproj -scheme LocaliserLike -configuration Debug \
+            -sdk iphonesimulator -destination "id=$ID" -derivedDataPath ds CODE_SIGNING_ALLOWED=NO build | tail -n 30
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" ds/Build/Products/Debug-iphonesimulator/LocaliserLike.app
+          mkdir captures
+          for ecran in liste recherche alerte; do
+            xcrun simctl launch --terminate-running-process "$ID" local.localiser-like --demo "--$ecran" $([ $ecran = alerte ] && echo --recherche)
+            sleep 14
+            xcrun simctl io "$ID" screenshot "captures/$ecran.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: ignore
