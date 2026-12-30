@@ -27,7 +27,7 @@ struct RechercheVue: View {
         .alert("Notifications désactivées", isPresented: $refus) {
             Button("OK") {}
         } message: {
-            Text("Active-les pour Localiser like dans Réglages, sinon l’alerte restera muette.")
+            Text("Active-les pour Localise them dans Réglages, sinon l’alerte restera muette.")
         }
     }
 

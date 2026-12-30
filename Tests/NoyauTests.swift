@@ -39,6 +39,25 @@ final class NoyauTests: XCTestCase {
         XCTAssertNil(deviner(fabricant: nil))
     }
 
+    func testFamille() {
+        let noms: [(String, Famille)] = [
+            ("Écouteurs de Léa", .audio), ("Galaxy Buds2 Pro", .audio), ("WH-1000XM4", .audio),
+            ("Bose TV Speaker", .audio), ("Galaxy Watch6", .sante), ("Apple Watch de Dimitri", .sante),
+            ("Mi Smart Band 8", .sante), ("iPhone de Dimitri", .ordinateurs), ("mac-5-home", .ordinateurs),
+            ("Galaxy S24", .ordinateurs), ("[TV] Samsung 7 Series", .maison), ("Téléviseur du salon", .maison),
+            ("Magic Keyboard", .saisie), ("Xbox Wireless Controller", .saisie), ("AirTag", .balises),
+            ("XK-42", .autres), ("Machine", .autres),
+        ]
+        for (nom, attendu) in noms {
+            XCTAssertEqual(Famille.deviner(nom: nom, indice: nil, services: []), attendu, nom)
+        }
+        XCTAssertEqual(Famille.deviner(nom: "XK-42", indice: nil, services: ["180A", "180D"]), .sante)
+        XCTAssertEqual(Famille.deviner(nom: nil, indice: "iPhone, iPad, Mac ou Watch", services: []), .ordinateurs)
+        XCTAssertEqual(Famille.deviner(nom: nil, indice: "AirPods ou Beats, sans doute", services: []), .audio)
+        XCTAssertEqual(Famille.deviner(nom: nil, indice: "Objet du réseau Localiser", services: []), .balises)
+        XCTAssertEqual(Famille.deviner(nom: nil, indice: nil, services: []), .autres)
+    }
+
     func surveillance(_ d: Declencheur, score: Double = 0, present: Bool) -> Surveillance {
         Surveillance(id: UUID(), nom: "Casque", nomReel: true, declencheur: d,
                      services: [], score: score, present: present, a: t0)

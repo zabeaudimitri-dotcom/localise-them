@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct LocaliserLikeApp: App {
+struct LocaliseThemApp: App {
     @State private var radar = Radar(demo: CommandLine.arguments.contains("--demo"))
     @Environment(\.scenePhase) private var phase
 

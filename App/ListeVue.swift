@@ -4,9 +4,11 @@ struct ListeVue: View {
     @Environment(Radar.self) private var radar
     @Environment(\.openURL) private var openURL
     @State private var sansNom = false
+    @AppStorage("parType") private var parType = true
 
     var body: some View {
         let appareils = radar.ordre.compactMap { radar.appareils[$0] }
+        let visibles = appareils.filter { sansNom || !$0.anonyme }
         let caches = appareils.filter(\.anonyme).count
         // Les appareils surveillés restent visibles même quand ils sont absents.
         let absents = radar.surveilles.values
@@ -19,10 +21,16 @@ struct ListeVue: View {
                     .font(.titre(27, .title))
                     .foregroundStyle(Color.encre)
                     .accessibilityAddTraits(.isHeader)
-                Text("Le signal le plus fort est en haut.")
+                Text(parType ? "Le plus proche est en haut de chaque groupe." : "Le signal le plus fort est en haut.")
                     .font(.texte(16))
                     .foregroundStyle(Color.encreDouce)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 8)
+                Picker("Classement", selection: $parType) {
+                    Text("Par type").tag(true)
+                    Text("Par signal").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .padding(.bottom, 8)
 
                 if let aide {
                     VStack(alignment: .leading, spacing: 10) {
@@ -38,12 +46,17 @@ struct ListeVue: View {
                     .padding(.vertical, 40)
                 }
 
-                ForEach(appareils.filter { sansNom || !$0.anonyme }) { a in
-                    Button { radar.chercher(a.id) } label: {
-                        Rangee(titre: a.titre, detail: detail(a), score: a.mesures.score,
-                               perdu: a.mesures.perdu(Date()), surveille: radar.surveilles[a.id] != nil)
+                if parType {
+                    ForEach(Famille.allCases) { f in
+                        let groupe = visibles.filter { $0.famille == f }
+                        if !groupe.isEmpty {
+                            entete(f.titre, groupe.count)
+                            ForEach(groupe) { bouton($0) }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    if !absents.isEmpty { entete("Attendus", absents.count) }
+                } else {
+                    ForEach(visibles) { bouton($0) }
                 }
                 ForEach(absents) { s in
                     Button { radar.chercher(s.id) } label: {
@@ -72,8 +85,28 @@ struct ListeVue: View {
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.snappy, value: radar.ordre)
+            .animation(.snappy, value: parType)
         }
         .background(Color.glace.ignoresSafeArea())
+    }
+
+    private func bouton(_ a: Appareil) -> some View {
+        Button { radar.chercher(a.id) } label: {
+            Rangee(titre: a.titre, detail: detail(a), score: a.mesures.score,
+                   perdu: a.mesures.perdu(Date()), surveille: radar.surveilles[a.id] != nil)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func entete(_ titre: String, _ nombre: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(titre).foregroundStyle(Color.encre)
+            Text("\(nombre)").foregroundStyle(Color.encreDouce)
+        }
+        .font(.gras(16, .headline))
+        .padding(.top, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func detail(_ a: Appareil) -> String {
@@ -88,7 +121,7 @@ struct ListeVue: View {
         case .eteint:
             return ("Le Bluetooth est coupé", "Active-le dans Réglages. La recherche reprendra seule.")
         case .refuse:
-            return ("Il manque l’accès au Bluetooth", "Active Bluetooth pour Localiser like dans Réglages.")
+            return ("Il manque l’accès au Bluetooth", "Active Bluetooth pour Localise them dans Réglages.")
         case .indisponible:
             return ("Pas de Bluetooth ici", "Cet appareil ne permet pas d’écouter le Bluetooth.")
         default:

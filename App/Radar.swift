@@ -9,9 +9,15 @@ struct Appareil: Identifiable {
     var indice: String?
     var services: [String] = []
     var mesures = Mesures()
+    /// Gardée en mémoire : la liste se redessine souvent.
+    private(set) var famille = Famille.autres
 
     var titre: String { nom ?? indice ?? "Appareil sans nom" }
     var anonyme: Bool { nom == nil && indice == nil }
+
+    mutating func classer() {
+        famille = .deviner(nom: nom, indice: indice, services: services)
+    }
 }
 
 enum EtatRadio {
@@ -62,7 +68,10 @@ final class Radar: NSObject {
 
     func chercher(_ id: UUID) {
         if appareils[id] == nil, let s = surveilles[id] {
-            appareils[id] = Appareil(id: id, nom: s.nomReel ? s.nom : nil, indice: s.nomReel ? nil : s.nom)
+            var a = Appareil(id: id, nom: s.nomReel ? s.nom : nil, indice: s.nomReel ? nil : s.nom,
+                             services: s.services)
+            a.classer()
+            appareils[id] = a
         }
         cible = id
         dernierBip = nil
@@ -121,11 +130,15 @@ final class Radar: NSObject {
 
     private func entendre(id: UUID, rssi: Int, nom: String?, indice: String?, services: [String]) {
         let maintenant = Date()
-        var a = appareils[id] ?? Appareil(id: id)
+        let connu = appareils[id]
+        var a = connu ?? Appareil(id: id)
         guard a.mesures.ajouter(rssi: rssi, a: maintenant) else { return }
         if let nom = nom?.trimmingCharacters(in: .whitespacesAndNewlines), !nom.isEmpty { a.nom = nom }
         a.indice = indice ?? a.indice
         if !services.isEmpty { a.services = services }
+        if connu == nil || a.nom != connu?.nom || a.indice != connu?.indice || a.services != connu?.services {
+            a.classer()
+        }
         appareils[id] = a
         verifierAlerte(a, maintenant)
     }
